@@ -882,7 +882,7 @@ $("csave").onclick=async function(){var p=projs.filter(function(x){return x.name
  try{await api("PATCH","projects",{colors:co},"?id=eq."+p.id);last.p="";await loadP();fillCol();$("cmsg").textContent="Saved ✓";toast("Paint colors saved")}catch(e){$("cmsg").textContent="Failed: "+e.message.slice(0,140)}};
 function rLabDocs(){$("labDocs").innerHTML=workDocs.map(function(u,i){return "<span style=\"display:inline-block;position:relative;margin:2px 8px 6px 0\"><img class=table-thumb data-zoom=\""+esc(u)+"\" src=\""+esc(u)+"\"><button type=button class=chip style=\"position:absolute;top:-6px;right:-6px;padding:0 6px\" data-rmd=\""+i+"\">✕</button></span>"}).join("")||"<span class=sub>No document photos yet.</span>"}
 $("labDocs").addEventListener("click",function(e){var t=e.target;if(t.dataset&&t.dataset.rmd){workDocs.splice(+t.dataset.rmd,1);rLabDocs()}});
-async function labDocSheet(wb,proj){var d=secs.filter(function(y){return y.project==proj&&y.section=="lab_docs"&&y.rows.length});if(!d.length)return;
+async function labDocSheet(wb,proj){var d=secs.filter(function(y){return y.project==proj&&y.section=="lab_docs"&&y.rows.length&&stOK(y.stage)});if(!d.length)return;
  var ws=wb.addWorksheet(sname(wb,proj,"Lab Docs"),{views:[{showGridLines:false}]});widths(ws,[2.6,26,26,26,26,26]);var r=1;put(ws,r,2,6,proj+" – Lab Documents",{b:true,sz:13,fill:BLUE});r+=2;
  for(var y of d){put(ws,r,2,6,"Stage: "+y.stage,{b:true,fill:GREY,bd:true});r++;var us=y.rows.map(function(x){return x[0]});
   for(var i=0;i<us.length;i+=5){var ch=us.slice(i,i+5);ws.getRow(r).height=150;
@@ -1015,7 +1015,7 @@ function widths(ws,w){w.forEach(function(x,i){ws.getColumn(i+1).width=x})}
 function names(f,k){return Array.from(new Set(f.map(function(x){return x[k]}).filter(Boolean)))}
 function stageSheet(wb,proj,stage,f,sc){
  var ws=wb.addWorksheet(sname(wb,proj,stage),{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
- widths(ws,[2.6,5,18,20,11,8,7,7,7,20,8,26,34,30,10]);
+ widths(ws,[1.2,3.5,13,13,8,7,4.5,4.5,5,12,6.5,12,16,14,6]);
  var qty=f.reduce(function(a,x){return a+x.qty},0),r=1;
  put(ws,r,2,10,proj,{b:true,sz:14});put(ws,r,11,12,"Piloting Date",{b:true,h:"right"});put(ws,r,13,15,": "+(f.length?day(Math.min.apply(null,f.map(T))):"-"),{});r++;
  put(ws,r,11,12,"Qty",{b:true,h:"right"});put(ws,r,13,15,": "+qty+" Pcs",{});r++;
@@ -1078,7 +1078,7 @@ function fillSummary(sm,f){var pg=progress(f);widths(sm,[2.6,5,22,9,12,22,9,38,1
   var v=[i+1,o.project,o.stage,o.method,o.pos,o.n,o.hist,o.final,ok?"T"+(ok.no||1):"-",ok?day(T(ok)):"-",ok?ok.mc:"",ok?ok.qty:"",ok?ok.ng:"",ok?(ok.paint?ok.paint+" · ":"")+(ok.color||""):"",kd||"-",ok?Object.keys(ok.params||{}).map(function(k){return k+": "+ok.params[k]}).join("; "):"",ok?ok.by:o.t[o.t.length-1].by,ok?CAT.map(function(c){return photosOf(ok,c[0]).length}).join(" / "):"-"];
   v.forEach(function(a,j){put(sm,r,2+j,2+j,a,{bd:true,h:j==0||j==5||j>=8&&j<=12?"center":"left"})});
   sm.getCell(r,9).font={name:"Arial",size:10,bold:true,color:{argb:ok?"FF1F9D63":"FFD6405A"}}})}
-async function buildReport(f,fname,b){if(!f.length&&!labScopeHas())return toast("No data to export");var lbl=b.textContent;b.disabled=true;b.textContent="Preparing…";
+async function buildReport(f,fname,b){f=f.filter(function(x){return stOK(x.stage)});if(!f.length&&!labScopeHas())return toast("No data to export");var lbl=b.textContent;b.disabled=true;b.textContent="Preparing…";
  try{var wb=new ExcelJS.Workbook(),pr=prList(f);
   var cv=wb.addWorksheet("Cover",{views:[{showGridLines:false}]});widths(cv,[2.6,22,3,18,18,18,18,18]);
   put(cv,2,2,8,"Trial Report ME – Handspray & Pad Print",{b:true,sz:16});
@@ -1090,11 +1090,11 @@ async function buildReport(f,fname,b){if(!f.length&&!labScopeHas())return toast(
   put(cv,11,2,2,"ME",{bd:true,h:"center"});["Engineering Director","Production","Production","QA","Production Director"].forEach(function(t,i){put(cv,11,4+i,4+i,t,{bd:true,h:"center"})});
   cv.getRow(11).height=80;[2,4,5,6,7,8].forEach(function(ci){cv.getCell(11,ci).alignment={vertical:"bottom",horizontal:"center",wrapText:true}});var sm=wb.addWorksheet("Summary Trial",{views:[{showGridLines:false}]}),jr=wb.addWorksheet("Schedule & Release",{views:[{showGridLines:false}]});var pcs=planCmp(pr),dp=pcs.length?wb.addWorksheet("Decoplan (Reference)",{views:[{showGridLines:false}]}):null;
   for(var p of pr){var fp=f.filter(function(x){return (x.project||"-")==p});
-   for(var s of STAGES){var fs=fp.filter(function(x){return x.stage==s}),sc={};secs.filter(function(y){return y.project==p&&y.stage==s}).forEach(function(y){if(y.section=="lab_results"&&!(y.rows||[]).length)return;sc[y.section]=y.rows});
+   for(var s of STAGES){if(!stOK(s))continue;var fs=fp.filter(function(x){return x.stage==s}),sc={};secs.filter(function(y){return y.project==p&&y.stage==s}).forEach(function(y){if(y.section=="lab_results"&&!(y.rows||[]).length)return;sc[y.section]=y.rows});
     if(fs.length||Object.keys(sc).length)stageSheet(wb,p,s,fs,sc)}
    await attachSheet(wb,p,fp);videoSheet(wb,p,fp);await labDocSheet(wb,p);await labResSheet(wb,p);await limitSheet(wb,p)}
   fillSummary(sm,f,pr);fillSchedule(jr,pr);if(dp)fillPlan(dp,pcs);var dt=wb.addWorksheet("Data Trial");dt.addRow(TH_);f.slice().sort(function(a,b){return T(a)-T(b)}).forEach(function(x){dt.addRow(trialRow(x))});dt.getRow(1).font={bold:true};widths(dt,TH_.map(function(){return 18}));
-  dl(fname,await wb.xlsx.writeBuffer());toast("Excel created")}catch(e){toast("Export failed: "+e.message)}
+  printPrep(wb);dl(fname,await wb.xlsx.writeBuffer());toast("Excel created")}catch(e){toast("Export failed: "+e.message)}
  b.disabled=false;b.textContent=lbl}
 $("xl").onclick=function(){buildReport(filtered(),"Trial_Report_ME.xlsx",$("xl"))};
 $("xr").onclick=function(){var p=$("xp").value,f=rows.filter(function(x){return !p||x.project==p});buildReport(f,"Report_"+(p||"All_Projects").replace(/[^\w-]+/g,"_")+".xlsx",$("xr"))};
@@ -1574,7 +1574,7 @@ async function applyImport(trials,scans){var nt=0,nu=0,ns=0,nsu=0,np=0,pm={};las
 /* ---------- Excel export: lab results, summary, project picker ---------- */
 function prList(f){var a=Array.from(new Set(f.map(function(x){return x.project||"-"})));labResAll().forEach(function(o){if((!LABSCOPE||LABSCOPE.indexOf(o.project)>=0)&&a.indexOf(o.project)<0)a.push(o.project)});return a}
 function labScopeHas(){return labResAll().some(function(o){return !LABSCOPE||LABSCOPE.indexOf(o.project)>=0})}
-async function labResSheet(wb,proj){var l=labResAll().filter(function(o){return o.project==proj&&labOK(o)}).sort(labSort);if(!l.length)return;
+async function labResSheet(wb,proj){var l=labResAll().filter(function(o){return o.project==proj&&labOK(o)&&stOK(o.stage)}).sort(labSort);if(!l.length)return;
  var ws=wb.addWorksheet(sname(wb,proj,"Test Lab"),{views:[{showGridLines:false}]});widths(ws,[2.6,5,12,22,24,9,9,16,16,16,16,16]);
  put(ws,1,2,12,proj+" – Lab Test Results",{b:true,sz:13,fill:BLUE});
  var ok=l.filter(function(o){return o.res=="OK"}).length;put(ws,2,2,12,"Total "+l.length+" tests · OK "+ok+" · NG "+(l.length-ok),{});
@@ -1827,7 +1827,7 @@ async function limSheet(wb,a,b,title,list){var ws=wb.addWorksheet(sname(wb,a,b),
    for(var j=0;j<5;j++){var u=o.photos[q*5+j];if(!u)continue;
     try{var im=await imgBuf(u),sc=Math.min(108/im.w,92/im.h),id=wb.addImage({buffer:im.buf,extension:"jpeg"});ws.addImage(id,{tl:{col:8+j+.05,row:r-1+q+.05},ext:{width:im.w*sc,height:im.h*sc}})}catch(e){put(ws,r+q,9+j,9+j,"(photo unavailable)",{sz:8})}}}
   r+=nr}}
-async function limitSheet(wb,proj){var l=limAll().filter(function(o){return o.project==proj}).sort(limSort);if(l.length)await limSheet(wb,proj,"Limit",proj+" – Production Limit",l)}
+async function limitSheet(wb,proj){var l=limAll().filter(function(o){return o.project==proj&&stOK(o.stage)}).sort(limSort);if(l.length)await limSheet(wb,proj,"Limit",proj+" – Production Limit",l)}
 $("lm_x").onclick=async function(){var b=$("lm_x"),lbl=b.textContent,l=lmFiltered();
  if(!l.length)return toast("No production limits match the selection");
  b.disabled=true;b.textContent="Preparing…";
@@ -2190,39 +2190,51 @@ pickAll();rPartProg();
 var MT_ST=["FEP","PP2K"];
 $("wk_html").insertAdjacentHTML("afterend","<button class=btn type=button id=mt_ppt>Production Meeting (PPT)</button>");
 function mtRef(list){var s=list.slice().sort(function(a,b){return (a.no||1)-(b.no||1)||T(a)-T(b)}),p=s.filter(function(x){return x.res=="Pass"});
- return {ref:p.length?p[p.length-1]:s[s.length-1],ok:p.length>0,hist:s.map(function(x){return "T"+(x.no||1)+" "+x.res}).join(" → ")}}
+ return {last:s[s.length-1],ref:p.length?p[p.length-1]:s[s.length-1],ok:p.length>0,hist:s.map(function(x){return "T"+(x.no||1)+" "+x.res}).join(" → ")}}
 async function mtLoad(a){await Promise.all(a.map(async function(o){o.d="";if(!o.u)return;try{var im=await imgBuf(o.u);o.d="image/jpeg;base64,"+b64(im.buf);o.w=im.w;o.h=im.h}catch(e){}}));return a}
+function mtPoster(u){return new Promise(function(res){var v=document.createElement("video"),done=false,tm,fin=function(r){if(done)return;done=true;clearTimeout(tm);try{v.removeAttribute("src");v.load()}catch(e){}res(r)};
+ tm=setTimeout(function(){fin(null)},9000);v.muted=true;v.preload="auto";v.crossOrigin="anonymous";v.playsInline=true;
+ v.onloadeddata=function(){try{v.currentTime=Math.min(1,(v.duration||2)/2)}catch(e){fin(null)}};
+ v.onseeked=function(){try{var k=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);fin({d:c.toDataURL("image/jpeg",.8).replace("data:",""),w:c.width,h:c.height})}catch(e){fin(null)}};
+ v.onerror=function(){fin(null)};v.src=u})}
 function mtSum(a,k){return a.reduce(function(s,x){return s+(x[k]||0)},0)}
 async function mtData(){
- EXPMETH=$("xmeth").value;var sel=pickSel("xpicks"),okp=function(n){return !sel.length||sel.indexOf(n)>=0},inSt=function(x){return MT_ST.indexOf(x.stage)>=0};
- var rr=rows.filter(function(x){return inSt(x)&&methOK(x)&&okp(x.project)}),labs=labResAll().filter(function(o){return inSt(o)&&labOK(o)&&okp(o.project)}),lims=limAll().filter(function(o){return inSt(o)&&okp(o.project)}),pfa=pfAll().filter(function(o){return okp(o.project)}),used={};
+ EXPMETH=$("xmeth").value;var sgl=pickSel("xstg");MT_ST=sgl.length?sgl:["FEP","PP2K"];var hasPP=MT_ST.indexOf("PP2K")>=0,sel=pickSel("xpicks"),okp=function(n){return !sel.length||sel.indexOf(n)>=0},inSt=function(x){return MT_ST.indexOf(x.stage)>=0};
+ var rr=rows.filter(function(x){return inSt(x)&&methOK(x)&&okp(x.project)}),labs=labResAll().filter(function(o){return inSt(o)&&labOK(o)&&okp(o.project)}),lims=limAll().filter(function(o){return inSt(o)&&okp(o.project)}),pfa=pfAll().filter(function(o){return hasPP&&okp(o.project)}),used={};
  rr.concat(labs,lims,pfa).forEach(function(x){used[x.project]=1});
  var names=projs.map(function(p){return p.name}).filter(function(n){return used[n]});Object.keys(used).forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
- if(!names.length)throw new Error("No FEP / PP2K data found for the selected projects");
+ if(!names.length)throw new Error("No data found for the selected projects / stages");
  var P=[];
  for(var n of names){
   var pr=projs.filter(function(p){return p.name==n})[0],po=pr?pr.parts:[],pi=function(x){var i=po.indexOf(x);return i<0?999:i};
   var t=rr.filter(function(x){return x.project==n}),lb=labs.filter(function(o){return o.project==n}).sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||pi(a.part)-pi(b.part)||a.ts-b.ts}),g={};
   t.forEach(function(x){var k=[x.method,x.pos,x.stage].join("|");(g[k]=g[k]||[]).push(x)});
-  var refs=Object.keys(g).map(function(k){var m=mtRef(g[k]);return {method:m.ref.method,pos:m.ref.pos,stage:m.ref.stage,r:m.ref,ok:m.ok,hist:m.hist}}).sort(function(a,b){return (a.method<b.method?-1:a.method>b.method?1:0)||pi(a.pos)-pi(b.pos)||STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)});
+  var refs=Object.keys(g).map(function(k){var m=mtRef(g[k]);return {method:m.ref.method,pos:m.ref.pos,stage:m.ref.stage,r:m.ref,last:m.last,ok:m.ok,hist:m.hist}}).sort(function(a,b){return (a.method<b.method?-1:a.method>b.method?1:0)||pi(a.pos)-pi(b.pos)||STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)});
   var sg={};refs.forEach(function(f){var k=f.method+"|"+f.pos;(sg[k]=sg[k]||{method:f.method,pos:f.pos,st:{}}).st[f.stage]=f});
-  var status=Object.keys(sg).map(function(k){var o=sg[k],a=o.st.PP2K||o.st.FEP,ll=lb.filter(function(l){return l.part==o.pos}),cv=function(f){return f?{t:f.hist,ok:f.ok,res:f.r.res}:null};
-   return {method:o.method,pos:o.pos,fep:cv(o.st.FEP),pp:cv(o.st.PP2K),paint:a.r.paint||"-",color:a.r.color||"-",labOk:ll.filter(function(l){return l.res=="OK"}).length,labTot:ll.length}});
+  var status=Object.keys(sg).map(function(k){var o=sg[k],a=null,ll=lb.filter(function(l){return l.part==o.pos}),cv=function(f){return f?{t:f.hist,ok:f.ok,res:f.r.res}:null};
+   MT_ST.forEach(function(x){if(o.st[x])a=o.st[x]});
+   return {method:o.method,pos:o.pos,st:MT_ST.map(function(x){return cv(o.st[x])}),paint:a.r.paint||"-",color:a.r.color||"-",labOk:ll.filter(function(l){return l.res=="OK"}).length,labTot:ll.length}});
   var is=t.filter(function(x){return (x.cat&&x.cat!="No issue")||(x.issue&&x.issue.trim())}).sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||(a.no||1)-(b.no||1)||T(a)-T(b)});
   var stats={trials:t.length,pass:t.filter(function(x){return x.res=="Pass"}).length,qty:mtSum(t,"qty"),ng:mtSum(t,"ng"),issues:is.length,labOk:lb.filter(function(o){return o.res=="OK"}).length,labTot:lb.length};
+  var sm=Object.keys(sg).map(function(k){var o=sg[k],f=o.st.PP2K;
+   var iss=is.filter(function(x){return x.stage=="PP2K"&&x.pos==o.pos&&x.method==o.method}).map(function(x){return "• "+(x.cat&&x.cat!="No issue"?x.cat+": ":"")+(x.issue||"")+(x.act?" → "+x.act:"")}).concat(pfa.filter(function(q){return q.project==n&&q.part==o.pos}).map(function(q){return "• Finding: "+q.title+(q.note?" – "+q.note:"")}));
+   return {method:o.method,pos:o.pos,last:f?f.last:null,iss:iss}});
+  var gf=pfa.filter(function(q){return q.project==n&&!q.part}).map(function(q){return "• Finding: "+q.title+(q.note?" – "+q.note:"")});if(gf.length)sm.push({method:"",pos:"General",last:null,iss:gf});
   var mp=[];for(var f of refs){if(mp.length>=8)break;var u=MPK.map(function(k){return {cap:k[1],u:photosOf(f.r,k[0])[0]}}).filter(function(a){return a.u});if(u.length)mp.push({f:f,im:await mtLoad(u)})}
   var ord=refs.map(function(f){return f.r}).concat(t.slice().sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||pi(a.pos)-pi(b.pos)||(a.no||1)-(b.no||1)})),seen={},tp=[];
   ord.forEach(function(x){(x.photos||[]).slice(0,2).forEach(function(u){if(!seen[u]&&tp.length<18){seen[u]=1;tp.push({u:u,l1:x.pos+" · "+x.stage+" T"+(x.no||1)+" · "+x.res,l2:x.method+" · "+wkD(iso(T(x)),1)})}})});
+  var vd=[],vt=0;if(hasPP)t.filter(function(x){return x.stage=="PP2K"}).sort(function(a,b){return T(a)-T(b)}).forEach(function(x){var vs=vidsOf(x);vs.forEach(function(u,i){vt++;if(vd.length<12)vd.push({url:u,n:i+1,tot:vs.length,l1:x.pos+" · PP2K T"+(x.no||1)+" · "+x.res,l2:x.method+" · "+wkD(iso(T(x)),1)})})});
+  await Promise.all(vd.map(async function(o){var im=await mtPoster(o.url);if(im){o.d=im.d;o.w=im.w;o.h=im.h}}));
   var lr=lb.map(function(o,i){return {stage:o.stage,part:o.part,method:o.method,desc:o.desc,qty:o.qty,res:o.res,date:o.date||(o.ts?iso(o.ts):""),u:i<30?o.photos[0]:""}});
   var li=lims.filter(function(o){return o.project==n}).sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||pi(a.part)-pi(b.part)||(a.pos<b.pos?-1:1)}).map(function(o,i){return {stage:o.stage,part:o.part,pos:o.pos,color:o.color,note:o.note,n:o.photos.length,u:i<36?o.photos[0]:""}});
   var ir=is.map(function(x,i){return {stage:x.stage,method:x.method,pos:x.pos,no:x.no||1,cat:x.cat||"-",issue:x.issue,act:x.act,ng:x.ng||0,res:x.res,u:i<20?(x.photos||[])[0]:""}});
   var pfs=[];for(var pf of pfa.filter(function(o){return o.project==n}).sort(function(a,b){return a.ts-b.ts}))pfs.push({title:pf.title,part:pf.part,note:pf.note,ph:await mtLoad(pf.photos.slice(0,8).map(function(u){return {u:u}}))});
-  P.push({name:n,pf:pfs,stats:stats,status:status,refs:refs,mp:mp,tp:await mtLoad(tp),lab:await mtLoad(lr),lim:await mtLoad(li),iss:await mtLoad(ir)})}
- return {projects:P,reporter:($("wk_rep").value||"ME").trim(),methodLabel:EXPMETH||"Handspray & Pad Print",today:todayIso().replace(/-/g,".")}}
+  P.push({name:n,vd:vd,vtot:vt,sum:sm,pf:pfs,stats:stats,status:status,refs:refs,mp:mp,tp:await mtLoad(tp),lab:await mtLoad(lr),lim:await mtLoad(li),iss:await mtLoad(ir)})}
+ return {hasPP:hasPP,stageLabel:MT_ST.join(",")=="FEP,PP2K"?"FEP – PP2K":MT_ST.join(" + "),projects:P,reporter:($("wk_rep").value||"ME").trim(),methodLabel:EXPMETH||"Handspray & Pad Print",today:todayIso().replace(/-/g,".")}}
 
 function meetingPptx(PptxGenJS,D,BG){
- var pres=new PptxGenJS();pres.layout="LAYOUT_WIDE";pres.title="Production Meeting – FEP to PP2K";pres.author=D.reporter||"ME";pres.company="Combine Will";
- var PUR="7A60A1",DK="373545",ACC="864EA9",LT="EEE6F3",GR="6B6880",FF="Arial",idx=0,bgOf=function(k){return {data:"image/jpeg;base64,"+BG[k]}};
+ var pres=new PptxGenJS();pres.layout="LAYOUT_WIDE";pres.title="Production Meeting – "+D.stageLabel;pres.author=D.reporter||"ME";pres.company="Combine Will";
+ var STL=D.stageLabel,PUR="7A60A1",DK="373545",ACC="864EA9",LT="EEE6F3",GR="6B6880",FF="Arial",idx=0,bgOf=function(k){return {data:"image/jpeg;base64,"+BG[k]}};
  function content(title){var s=pres.addSlide();idx++;s.background=bgOf("content");
   s.addShape(pres.ShapeType.rect,{x:12.966,y:7.097,w:0.367,h:0.403,fill:{color:"000000"},line:{color:"000000",width:0.25}});
   s.addText(String(idx),{x:12.966,y:7.097,w:0.367,h:0.403,fontSize:10,color:"FFFFFF",fontFace:FF,align:"center",valign:"middle",margin:0,isTextBox:true});
@@ -2249,20 +2261,21 @@ function meetingPptx(PptxGenJS,D,BG){
  /* title */
  var s=pres.addSlide();idx++;s.background=bgOf("title");
  s.addText("PRODUCTION MEETING",{x:1.17,y:2.9,w:11,h:0.94,fontSize:50,bold:true,color:"FFFFFF",fontFace:FF,margin:0,valign:"middle",isTextBox:true});
- s.addText("TRIAL SUMMARY FEP – PP2K · "+D.methodLabel.toUpperCase(),{x:1.17,y:4.02,w:11,h:0.6,fontSize:20,bold:true,color:"FFFFFF",fontFace:FF,margin:0,valign:"middle",isTextBox:true});
+ s.addText("TRIAL SUMMARY "+STL+" · "+D.methodLabel.toUpperCase(),{x:1.17,y:4.02,w:11,h:0.6,fontSize:20,bold:true,color:"FFFFFF",fontFace:FF,margin:0,valign:"middle",isTextBox:true});
  s.addText("Reporter: "+(D.reporter||"ME"),{x:1.2,y:5.37,w:3.83,h:0.4,fontSize:20,bold:true,color:"FFFFFF",fontFace:FF,margin:0,isTextBox:true});
  s.addText(D.today,{x:5.03,y:5.37,w:3.5,h:0.4,fontSize:20,bold:true,color:"FFFFFF",fontFace:FF,margin:0,isTextBox:true});
  D.projects.forEach(function(p){
   /* divider */
   s=pres.addSlide();idx++;s.background=bgOf("week");
   s.addText(p.name,{x:3.96,y:3.42,w:9.2,h:0.67,fontSize:32,bold:true,color:"FFFFFF",fontFace:FF,margin:0,valign:"middle",fit:"shrink",isTextBox:true});
-  s.addText("FEP – PP2K · "+D.methodLabel,{x:3.96,y:4.1,w:8.6,h:0.5,fontSize:16,bold:true,color:"FFFFFF",fontFace:FF,margin:0,valign:"top",fit:"shrink",isTextBox:true});
+  s.addText(""+STL+" · "+D.methodLabel,{x:3.96,y:4.1,w:8.6,h:0.5,fontSize:16,bold:true,color:"FFFFFF",fontFace:FF,margin:0,valign:"top",fit:"shrink",isTextBox:true});
   /* 1 status per part */
   var a=p.stats,st=p.status,stc=function(o){return o?td(o.t,{fontSize:10,bold:true,color:o.ok?"1F9D63":o.res=="Hold"?"C58A10":"D6405A"}):td("-",{align:"center",color:GR})};
   wkChunk(st.length?st:[null],9).forEach(function(ch,i,all){var sl=content(p.name+" – Trial Status"+pg(i,all));
    sub(sl,"Trials "+a.trials+" · Pass rate "+(a.trials?Math.round(a.pass/a.trials*100)+"%":"-")+" · NG rate "+(a.qty?(a.ng/a.qty*100).toFixed(1)+"%":"-")+" · Lab OK "+(a.labTot?a.labOk+"/"+a.labTot:"-")+" · Issues "+a.issues);
-   if(ch[0]===null)return empty(sl,"No FEP / PP2K trials recorded.");
-   table(sl,["Part","Method","FEP","PP2K","Paint color","Color result","Lab test"].map(function(h){return th(h)}),ch.map(function(r){return [td(r.pos,{bold:true}),td(r.method),stc(r.fep),stc(r.pp),td(wkCut(r.paint,22),{fontSize:10}),td(r.color,{align:"center"}),td(r.labTot?r.labOk+"/"+r.labTot+" OK":"-",{align:"center",bold:true,color:r.labTot&&r.labOk<r.labTot?"D6405A":r.labTot?"1F9D63":GR})]}),[2.3,1.3,2.3,2.3,1.5,1.0,1.3],1.5,0.46)});
+   if(ch[0]===null)return empty(sl,"No trials recorded.");
+   var sw=Math.floor(4.9/MT_ST.length*100)/100;
+   table(sl,["Part","Method"].concat(MT_ST,["Paint color","Color result","Lab test"]).map(function(h){return th(h)}),ch.map(function(r){return [td(r.pos,{bold:true}),td(r.method)].concat(r.st.map(stc),[td(wkCut(r.paint,22),{fontSize:10}),td(r.color,{align:"center"}),td(r.labTot?r.labOk+"/"+r.labTot+" OK":"-",{align:"center",bold:true,color:r.labTot&&r.labOk<r.labTot?"D6405A":r.labTot?"1F9D63":GR})])}),[2,1.3].concat(MT_ST.map(function(){return sw}),[1.5,1,1.3]),1.5,0.46)});
   /* 2 parameters (transposed: one column per part × stage) */
   ["Handspray","Pad Print"].forEach(function(m){var rf=p.refs.filter(function(f){return f.method==m});if(!rf.length)return;
    wkChunk(rf,6).forEach(function(ch,i,all){var sl=content(p.name+" – Process Parameters · "+m+pg(i,all));
@@ -2275,21 +2288,27 @@ function meetingPptx(PptxGenJS,D,BG){
    o.im.forEach(function(im,i){var x=0.65+i*3.05;pic(sl,im,x,1.5,2.9,4.6);
     sl.addText(im.cap,{x:x,y:6.2,w:2.9,h:0.3,fontSize:12,bold:true,color:ACC,fontFace:FF,align:"center",margin:0,isTextBox:true})})});
   /* 4 lab test */
-  wkChunk(p.lab.length?p.lab:[null],6).forEach(function(ch,i,all){var sl=content(p.name+" – Lab Test Results"+pg(i,all));sub(sl,"FEP – PP2K lab tests");
-   if(ch[0]===null)return empty(sl,"No lab test results recorded for FEP – PP2K.");
+  wkChunk(p.lab.length?p.lab:[null],6).forEach(function(ch,i,all){var sl=content(p.name+" – Lab Test Results"+pg(i,all));sub(sl,""+STL+" lab tests");
+   if(ch[0]===null)return empty(sl,"No lab test results recorded for "+STL+".");
    table(sl,["Stage","Part","Test method","Qty","Result","Date"].map(function(h){return th(h)}),ch.map(function(r){return [td(r.stage,{align:"center"}),td(r.part),td(wkCut(r.method+(r.desc?" – "+r.desc:""),110),{fontSize:10}),td(r.qty,{align:"center"}),td(r.res,{align:"center",bold:true,color:wkResCol(r.res)}),td(r.date?wkD(r.date,1):"-",{align:"center",fontSize:10})]}),[1.0,2.2,5.0,1.0,1.2,1.6],1.45,0.5);
    strip(sl,ch.map(function(r){return {d:r.d,w:r.w,h:r.h,cap:r.part+" · "+wkCut(r.method,16)+" · "+r.res}}),4.95,"Lab photos")});
   /* 5 sample OK: contour & color */
   wkChunk(p.lim.length?p.lim:[null],3).forEach(function(ch,i,all){var sl=content(p.name+" – Sample OK: Contour & Color"+pg(i,all));
-   if(ch[0]===null){sub(sl,"Production limit samples");return empty(sl,"No production limit samples recorded for FEP – PP2K.")}
+   if(ch[0]===null){sub(sl,"Production limit samples");return empty(sl,"No production limit samples recorded for "+STL+".")}
    sub(sl,"Limit samples for production (position / contour and color)");
    ch.forEach(function(o,j){card(sl,XS[j],1.45,3.9,3.75,1.4,o,o.part+" · "+o.pos,"Color: "+o.color+" · "+o.stage,(o.note||"")+(o.n>1?" (+"+(o.n-1)+" more photos)":""))})});
   /* 6 trial photos */
-  wkChunk(p.tp.filter(function(o){return o.d}),6).forEach(function(ch,i,all){var sl=content(p.name+" – Trial Photos"+pg(i,all));sub(sl,"Product photos from FEP – PP2K trials");
+  wkChunk(p.tp.filter(function(o){return o.d}),6).forEach(function(ch,i,all){var sl=content(p.name+" – Trial Photos"+pg(i,all));sub(sl,"Product photos from "+STL+" trials");
    ch.forEach(function(o,j){card(sl,XS[j%3],j<3?1.45:4.1,3.9,2.1,0.5,o,o.l1,o.l2)})});
+  /* 6b PP2K process videos (link + preview frame) */
+  wkChunk(p.vd,6).forEach(function(ch,i,all){var sl=content(p.name+" – PP2K Process Videos"+pg(i,all));sub(sl,"Click the picture or the link to play the video (needs the video link to be reachable)"+(p.vtot>p.vd.length?" · showing "+p.vd.length+" of "+p.vtot:""));
+   ch.forEach(function(o,j){var x=XS[j%3],y=j<3?1.45:4.1;
+    if(o.d)pic(sl,o,x,y,3.9,2.1);else{sl.addShape(pres.ShapeType.rect,{x:x,y:y,w:3.9,h:2.1,fill:{color:"F4F0F8"},line:{color:"DCD8DC",width:0.5}});sl.addText("Preview not available",{x:x,y:y+1.5,w:3.9,h:0.4,fontSize:10,color:GR,fontFace:FF,align:"center",margin:0,isTextBox:true})}
+    sl.addText([{text:"▶",options:{hyperlink:{url:o.url,tooltip:"Play video"},color:"FFFFFF",fontSize:18,bold:true}}],{x:x+1.7,y:y+0.8,w:0.5,h:0.5,shape:pres.ShapeType.ellipse,fill:{color:"000000",transparency:40},align:"center",valign:"middle",margin:0,fontFace:FF,isTextBox:true});
+    sl.addText([{text:wkCut(o.l1,46),options:{bold:true,color:DK,fontSize:11,breakLine:true}},{text:o.l2,options:{bold:true,color:ACC,fontSize:10,breakLine:true}},{text:"▶ Play video"+(o.tot>1?" "+o.n+"/"+o.tot:""),options:{color:"1A6FD6",fontSize:10,hyperlink:{url:o.url,tooltip:"Play video"}}}],{x:x,y:y+2.14,w:3.9,h:0.8,fontFace:FF,valign:"top",margin:0,isTextBox:true})})});
   /* 7 issues */
-  wkChunk(p.iss.length?p.iss:[null],4).forEach(function(ch,i,all){var sl=content(p.name+" – Issues During Trial"+pg(i,all));sub(sl,"Issues (kendala) and corrective actions, FEP – PP2K");
-   if(ch[0]===null)return empty(sl,"No issues recorded during FEP – PP2K trials.");
+  wkChunk(p.iss.length?p.iss:[null],4).forEach(function(ch,i,all){var sl=content(p.name+" – Issues During Trial"+pg(i,all));sub(sl,"Issues (kendala) and corrective actions, "+STL+"");
+   if(ch[0]===null)return empty(sl,"No issues recorded during "+STL+" trials.");
    table(sl,["Stage · T#","Method / Part","Issue category","Detail","Action taken","NG","Result"].map(function(h){return th(h)}),ch.map(function(r){return [td(r.stage+" · T"+r.no,{align:"center"}),td(r.method+" / "+r.pos),td(wkCut(r.cat,50),{bold:true}),td(wkCut(r.issue||"-",120),{fontSize:10}),td(wkCut(r.act||"-",110),{fontSize:10}),td(r.ng,{align:"center"}),td(r.res,{align:"center",bold:true,color:wkResCol(r.res)})]}),[1.1,2.1,2.0,3.0,2.5,0.6,0.7],1.45,0.68);
    strip(sl,ch.map(function(r){return {d:r.d,w:r.w,h:r.h,cap:r.pos+" · "+r.stage+" T"+r.no+" · "+wkCut(r.cat,18)}}),4.7,"Defect photos")});
   /* 8 PP2K findings (imported photos) */
@@ -2297,13 +2316,20 @@ function meetingPptx(PptxGenJS,D,BG){
    var n=ch.length,w=Math.min(5.5,(12-(n-1)*0.15)/n);ch.forEach(function(o,j){pic(sl,o,0.65+j*(w+0.15),1.5,w,3.9)});
    var rn=[{text:"Finding: "+(f.title||"-"),options:{bold:true,color:DK,fontSize:13,breakLine:true}},{text:"Part: "+(f.part||"General"),options:{bold:true,color:ACC,fontSize:12,breakLine:!!f.note}}];if(f.note)rn.push({text:wkCut(f.note,420),options:{color:GR,fontSize:11}});
    sl.addText(rn,{x:0.65,y:5.55,w:12,h:1.4,fontFace:FF,valign:"top",margin:0,isTextBox:true})})})});
+ if(D.hasPP)D.projects.forEach(function(p){
+  wkChunk(p.sum.length?p.sum:[null],5).forEach(function(ch,i,all){var sl=content(p.name+" – Summary: Last PP2K Parameters & Issues"+pg(i,all));sub(sl,"Latest PP2K trial per part, with PP2K issues / findings");
+   if(ch[0]===null)return empty(sl,"No PP2K data recorded.");
+   table(sl,[th("Part / Trial","left"),th("Last PP2K parameters","left"),th("Issues / kendala","left")],ch.map(function(r){var L=r.last,
+    c1={text:[{text:wkCut(r.pos,26),options:{bold:true,breakLine:!!(r.method||L)}}].concat(r.method?[{text:r.method,options:{fontSize:9,color:GR,breakLine:!!L}}]:[]).concat(L?[{text:"T"+(L.no||1)+" · "+L.res+" · "+wkD(iso(T(L)),1),options:{fontSize:9,bold:true,color:wkResCol(L.res)}}]:[]),options:{color:DK,align:"left",valign:"middle",fontFace:FF,fontSize:11}},
+    ps=L?[["Paint",L.paint||"-"],["Machine",L.mc||"-"]].concat((PAR[r.method]||[]).map(function(k){return [k,pval(L,k)||"-"]})).map(function(a){return a[0]+": "+a[1]}).join("  ·  "):"No PP2K trial yet";
+    return [c1,td(ps,{fontSize:9}),td(r.iss.length?wkCut(r.iss.join("\n"),300):"No issues recorded",{fontSize:9,color:r.iss.length?DK:GR})]}),[2.2,5.8,4.0],1.45,0.95)})});
  s=pres.addSlide();idx++;s.background=bgOf("end");
  return pres}
 
 $("mt_ppt").onclick=async function(){var b=$("mt_ppt"),lbl=b.textContent;b.disabled=true;b.textContent="Preparing…";
  try{if(typeof PptxGenJS=="undefined")throw new Error("PowerPoint library not loaded (check internet connection)");
   var D=await mtData(),nm=D.projects.length==1?"_"+D.projects[0].name.replace(/[^\w-]+/g,"_"):"";
-  await meetingPptx(PptxGenJS,D,BGW).writeFile({fileName:"Production_Meeting_FEP-PP2K"+nm+(EXPMETH?"_"+EXPMETH.replace(/\W+/g,""):"")+"_"+todayIso()+".pptx"});toast("Production meeting PPT created")}
+  await meetingPptx(PptxGenJS,D,BGW).writeFile({fileName:"Production_Meeting_"+MT_ST.join("-").replace(/[^\w-]+/g,"")+nm+(EXPMETH?"_"+EXPMETH.replace(/\W+/g,""):"")+"_"+todayIso()+".pptx"});toast("Production meeting PPT created")}
  catch(e){toast("Export failed: "+String(e.message||e).slice(0,140))}
  b.disabled=false;b.textContent=lbl};
 
@@ -2339,6 +2365,22 @@ $("pf_list").addEventListener("click",function(e){var t=e.target;if(!t.dataset||
 var _sp7=setProjSel;setProjSel=function(){_sp7();pfProj()};
 var _rd7=rData;rData=function(){_rd7();pfList()};
 pfProj();pfList();
+
+/* ===================== STAGE PICKER (Project Report + Production Meeting) ===================== */
+var EXPSTAGES=null;function stOK(x){return !EXPSTAGES||EXPSTAGES.indexOf(x)>=0}
+$("xpicks").parentNode.insertAdjacentHTML("afterend",pickHTML("xstg","Stage to export (empty = Project Report: all stages · Production Meeting: FEP + PP2K)",true));pickRender("xstg",STAGES);
+var _xr9=$("xr").onclick;$("xr").onclick=function(){var g=pickSel("xstg");EXPSTAGES=g.length?g:null;_xr9()};
+var _xl9=$("xl").onclick;$("xl").onclick=function(){EXPSTAGES=null;_xl9()};
+
+/* ===================== PRINT-READY EXCEL (A4 portrait, fit to width) ===================== */
+var _put9=put;put=function(ws,r,c1,c2,v,o){_put9(ws,r,c1,c2,v,o);
+ if(v==null||typeof v=="number")return;var sz=(o&&o.sz)||10,w=0,c;for(c=c1;c<=c2;c++)w+=(ws.getColumn(c).width||9);
+ var cap=Math.max(1,w*(10/sz)*0.92),ln=String(v).split("\n").reduce(function(a,t){return a+Math.max(1,Math.ceil(t.length/cap))},0);
+ if(ln>1){var h=ln*sz*1.4+4,H=ws.__h=ws.__h||{};H[r]=Math.max(H[r]||0,h)}};
+function printPrep(wb){wb.eachSheet(function(ws){var tot=0;(ws.columns||[]).forEach(function(c){tot+=(c&&c.width)||9});
+ ws.pageSetup={paperSize:9,orientation:(ws.name=="Data Trial"||tot>150)?"landscape":"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:0.4,right:0.4,top:0.5,bottom:0.6,header:0.25,footer:0.3}};
+ ws.headerFooter.oddFooter="&L&8&A&R&8Page &P of &N";
+ var H=ws.__h||{};Object.keys(H).forEach(function(r){var row=ws.getRow(+r);if(!row.height||row.height<H[r])row.height=H[r]})})}
 </script>
 </body>
 </html>
