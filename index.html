@@ -2195,8 +2195,15 @@ async function mtLoad(a){await Promise.all(a.map(async function(o){o.d="";if(!o.
 function mtPoster(u){return new Promise(function(res){var v=document.createElement("video"),done=false,tm,fin=function(r){if(done)return;done=true;clearTimeout(tm);try{v.removeAttribute("src");v.load()}catch(e){}res(r)};
  tm=setTimeout(function(){fin(null)},9000);v.muted=true;v.preload="auto";v.crossOrigin="anonymous";v.playsInline=true;
  v.onloadeddata=function(){try{v.currentTime=Math.min(1,(v.duration||2)/2)}catch(e){fin(null)}};
- v.onseeked=function(){try{var k=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);fin({d:c.toDataURL("image/jpeg",.8).replace("data:",""),w:c.width,h:c.height})}catch(e){fin(null)}};
+ v.onseeked=function(){try{var k=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);fin({d:c.toDataURL("image/jpeg",.8).replace("data:",""),p:c.toDataURL("image/png"),w:c.width,h:c.height})}catch(e){fin(null)}};
  v.onerror=function(){fin(null)};v.src=u})}
+async function mtVideo(o,bud){
+ try{if(/\.(webm|mkv)(\?|$)/i.test(o.url))throw 0;var r=await fetch(o.url);if(!r.ok)throw 0;var bl=await r.blob();if(bl.size>40*1048576||bl.size>bud.left)throw 0;
+  var ou=URL.createObjectURL(bl),im=await mtPoster(ou);URL.revokeObjectURL(ou);
+  var du=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=rej;fr.readAsDataURL(bl)});
+  bud.left-=bl.size;o.vb="video/mp4;base64,"+du.slice(du.indexOf(",")+1);
+  if(im){o.d=im.d;o.w=im.w;o.h=im.h;o.cv=im.p}else{o.w=16;o.h=9}
+ }catch(e){o.vb="";var im2=await mtPoster(o.url);if(im2){o.d=im2.d;o.w=im2.w;o.h=im2.h}}}
 function mtSum(a,k){return a.reduce(function(s,x){return s+(x[k]||0)},0)}
 async function mtData(){
  EXPMETH=$("xmeth").value;var sgl=pickSel("xstg");MT_ST=sgl.length?sgl:["FEP","PP2K"];var hasPP=MT_ST.indexOf("PP2K")>=0,sel=pickSel("xpicks"),okp=function(n){return !sel.length||sel.indexOf(n)>=0},inSt=function(x){return MT_ST.indexOf(x.stage)>=0};
@@ -2204,7 +2211,7 @@ async function mtData(){
  rr.concat(labs,lims,pfa).forEach(function(x){used[x.project]=1});
  var names=projs.map(function(p){return p.name}).filter(function(n){return used[n]});Object.keys(used).forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
  if(!names.length)throw new Error("No data found for the selected projects / stages");
- var P=[];
+ var P=[],vbud={left:200*1048576};
  for(var n of names){
   var pr=projs.filter(function(p){return p.name==n})[0],po=pr?pr.parts:[],pi=function(x){var i=po.indexOf(x);return i<0?999:i};
   var t=rr.filter(function(x){return x.project==n}),lb=labs.filter(function(o){return o.project==n}).sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||pi(a.part)-pi(b.part)||a.ts-b.ts}),g={};
@@ -2224,7 +2231,7 @@ async function mtData(){
   var ord=refs.map(function(f){return f.r}).concat(t.slice().sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||pi(a.pos)-pi(b.pos)||(a.no||1)-(b.no||1)})),seen={},tp=[];
   ord.forEach(function(x){(x.photos||[]).slice(0,2).forEach(function(u){if(!seen[u]&&tp.length<18){seen[u]=1;tp.push({u:u,l1:x.pos+" · "+x.stage+" T"+(x.no||1)+" · "+x.res,l2:x.method+" · "+wkD(iso(T(x)),1)})}})});
   var vd=[],vt=0;if(hasPP)t.filter(function(x){return x.stage=="PP2K"}).sort(function(a,b){return T(a)-T(b)}).forEach(function(x){var vs=vidsOf(x);vs.forEach(function(u,i){vt++;if(vd.length<12)vd.push({url:u,n:i+1,tot:vs.length,l1:x.pos+" · PP2K T"+(x.no||1)+" · "+x.res,l2:x.method+" · "+wkD(iso(T(x)),1)})})});
-  await Promise.all(vd.map(async function(o){var im=await mtPoster(o.url);if(im){o.d=im.d;o.w=im.w;o.h=im.h}}));
+  for(var vo of vd)await mtVideo(vo,vbud);
   var lr=lb.map(function(o,i){return {stage:o.stage,part:o.part,method:o.method,desc:o.desc,qty:o.qty,res:o.res,date:o.date||(o.ts?iso(o.ts):""),u:i<30?o.photos[0]:""}});
   var li=lims.filter(function(o){return o.project==n}).sort(function(a,b){return STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)||pi(a.part)-pi(b.part)||(a.pos<b.pos?-1:1)}).map(function(o,i){return {stage:o.stage,part:o.part,pos:o.pos,color:o.color,note:o.note,n:o.photos.length,u:i<36?o.photos[0]:""}});
   var ir=is.map(function(x,i){return {stage:x.stage,method:x.method,pos:x.pos,no:x.no||1,cat:x.cat||"-",issue:x.issue,act:x.act,ng:x.ng||0,res:x.res,u:i<20?(x.photos||[])[0]:""}});
@@ -2301,10 +2308,13 @@ function meetingPptx(PptxGenJS,D,BG){
   wkChunk(p.tp.filter(function(o){return o.d}),6).forEach(function(ch,i,all){var sl=content(p.name+" – Trial Photos"+pg(i,all));sub(sl,"Product photos from "+STL+" trials");
    ch.forEach(function(o,j){card(sl,XS[j%3],j<3?1.45:4.1,3.9,2.1,0.5,o,o.l1,o.l2)})});
   /* 6b PP2K process videos (link + preview frame) */
-  wkChunk(p.vd,6).forEach(function(ch,i,all){var sl=content(p.name+" – PP2K Process Videos"+pg(i,all));sub(sl,"Click the picture or the link to play the video (needs the video link to be reachable)"+(p.vtot>p.vd.length?" · showing "+p.vd.length+" of "+p.vtot:""));
+  wkChunk(p.vd,6).forEach(function(ch,i,all){var sl=content(p.name+" – PP2K Process Videos"+pg(i,all));sub(sl,(ch.some(function(o){return o.vb})?"Videos are embedded: click ▶ to play (slide show mode). Videos without a player open from the link":"Click the picture or the link to play the video (needs the video link to be reachable)")+(p.vtot>p.vd.length?" · showing "+p.vd.length+" of "+p.vtot:""));
    ch.forEach(function(o,j){var x=XS[j%3],y=j<3?1.45:4.1;
-    if(o.d)pic(sl,o,x,y,3.9,2.1);else{sl.addShape(pres.ShapeType.rect,{x:x,y:y,w:3.9,h:2.1,fill:{color:"F4F0F8"},line:{color:"DCD8DC",width:0.5}});sl.addText("Preview not available",{x:x,y:y+1.5,w:3.9,h:0.4,fontSize:10,color:GR,fontFace:FF,align:"center",margin:0,isTextBox:true})}
-    sl.addText([{text:"▶",options:{hyperlink:{url:o.url,tooltip:"Play video"},color:"FFFFFF",fontSize:18,bold:true}}],{x:x+1.7,y:y+0.8,w:0.5,h:0.5,shape:pres.ShapeType.ellipse,fill:{color:"000000",transparency:40},align:"center",valign:"middle",margin:0,fontFace:FF,isTextBox:true});
+    if(o.vb){var k=Math.min(3.9/o.w,2.1/o.h),vw=o.w*k,vh=o.h*k;sl.addShape(pres.ShapeType.rect,{x:x,y:y,w:3.9,h:2.1,fill:{color:"F4F0F8"},line:{color:"E2DCE8",width:0.5}});
+     sl.addMedia({type:"video",data:o.vb,extn:"mp4",cover:o.cv,x:x+(3.9-vw)/2,y:y+(2.1-vh)/2,w:vw,h:vh});
+     try{var rm=sl._relsMedia,nn=rm.length;if(nn>=3&&rm[nn-2].Target&&rm[nn-3].Target)rm[nn-2].Target=rm[nn-3].Target}catch(e){}}
+    else{if(o.d)pic(sl,o,x,y,3.9,2.1);else{sl.addShape(pres.ShapeType.rect,{x:x,y:y,w:3.9,h:2.1,fill:{color:"F4F0F8"},line:{color:"DCD8DC",width:0.5}});sl.addText("Preview not available",{x:x,y:y+1.5,w:3.9,h:0.4,fontSize:10,color:GR,fontFace:FF,align:"center",margin:0,isTextBox:true})}
+    sl.addText([{text:"▶",options:{hyperlink:{url:o.url,tooltip:"Play video"},color:"FFFFFF",fontSize:18,bold:true}}],{x:x+1.7,y:y+0.8,w:0.5,h:0.5,shape:pres.ShapeType.ellipse,fill:{color:"000000",transparency:40},align:"center",valign:"middle",margin:0,fontFace:FF,isTextBox:true})}
     sl.addText([{text:wkCut(o.l1,46),options:{bold:true,color:DK,fontSize:11,breakLine:true}},{text:o.l2,options:{bold:true,color:ACC,fontSize:10,breakLine:true}},{text:"▶ Play video"+(o.tot>1?" "+o.n+"/"+o.tot:""),options:{color:"1A6FD6",fontSize:10,hyperlink:{url:o.url,tooltip:"Play video"}}}],{x:x,y:y+2.14,w:3.9,h:0.8,fontFace:FF,valign:"top",margin:0,isTextBox:true})})});
   /* 7 issues */
   wkChunk(p.iss.length?p.iss:[null],4).forEach(function(ch,i,all){var sl=content(p.name+" – Issues During Trial"+pg(i,all));sub(sl,"Issues (kendala) and corrective actions, "+STL+"");
