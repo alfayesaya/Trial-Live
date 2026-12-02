@@ -591,6 +591,18 @@ td{font-weight:400}
   .welcome{padding:20px}.welcome h1{font-size:22px}.wl-art{display:none}
   body.sb-collapsed header.top{margin-left:0!important}
 }
+
+/* project timeline comparison */
+.tl-row{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center;margin-bottom:10px}
+.tl-name{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.25}.tl-name small{display:block;font-weight:400;font-size:11px;color:var(--text-soft)}
+.tl-lanes{position:relative;background:repeating-linear-gradient(90deg,#eef1f7 0,#eef1f7 1px,transparent 1px,transparent 25%);border-bottom:1px solid #eef1f7;padding:3px 0}
+.tl-lane{position:relative;height:16px;margin:2px 0}
+.tl-bar{position:absolute;top:0;height:16px;min-width:6px;border-radius:4px;color:#fff;font-size:9.5px;font-weight:500;line-height:16px;padding:0 5px;overflow:hidden;white-space:nowrap;cursor:default}
+.tl-today{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed var(--red);pointer-events:none}
+.tl-ticks{position:relative;height:16px;font-size:10px;color:var(--text-soft)}
+.tl-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.tl-ticks span:first-child{transform:none}.tl-ticks span:last-child{transform:translateX(-100%)}
+.tl-leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11.5px;color:var(--text-dim)}.tl-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+@media(max-width:700px){.tl-row{grid-template-columns:70px 1fr}}
 </style>
 </head>
 <body>
@@ -633,7 +645,7 @@ td{font-weight:400}
   <div class="panel g-6"><h2>Issue Distribution</h2><div class="chart-box" style="height:250px"><canvas id="cDist"></canvas></div></div>
  </div>
  <div class="dash-grid">
-  <div class="panel g-6"><h2>Top Issues</h2><div class="barlist" id="topKendala"></div></div>
+  <div class="panel g-6"><h2>Project Timeline Comparison</h2><div id="projTL"></div><div class="hidden" id="topKendala"></div></div>
   <div class="panel g-6"><h2>Results per Project</h2><div class="chart-box" style="height:250px"><canvas id="cProj"></canvas></div></div>
  </div>
 </section>
@@ -2495,6 +2507,24 @@ function wlUpdate(){if(!$("wl1"))return;var n=rows.length,p=rows.filter(function
  $("wl1").innerHTML=n?"Your team has recorded <b>"+n+"</b> trials, with a pass rate of <b>"+Math.round(p/n*100)+"%</b>.":"No trials recorded yet.";
  $("wl2").innerHTML=n?(is?"There are <b>"+is+"</b> trials with issues to follow up.":"No issues recorded &ndash; <b>very good!</b>"):""}
 var _rn9=render;render=function(){_rn9.apply(this,arguments);wlUpdate()};wlUpdate();
+
+/* ===================== DASHBOARD: PROJECT TIMELINE COMPARISON (replaces Top Issues) ===================== */
+var TLC={"EP":"#1558d6","FEP":"#14b8c4","PP2K":"#ff9f1a","PP3K":"#ff5a36","Other Trial":"#a2abbd"};
+function tlRender(){var el=$("projTL");if(!el)return;var f=filtered(),g={},DAY=864e5;
+ f.forEach(function(x){var t=T(x);if(!t)return;var o=g[x.project]=g[x.project]||{},s=o[x.stage]=o[x.stage]||{a:t,b:t,n:0,q:0,ng:0,ps:0};s.a=Math.min(s.a,t);s.b=Math.max(s.b,t);s.n++;s.q+=x.qty||0;s.ng+=x.ng||0;if(x.res=="Pass")s.ps++});
+ var names=projs.map(function(p){return p.name}).filter(function(n){return g[n]});Object.keys(g).forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
+ if(!names.length){el.innerHTML="<div class=sub>No trial data for the current filter.</div>";return}
+ var lo=Infinity,hi=-Infinity;names.forEach(function(n){STAGES.forEach(function(s){var o=g[n][s];if(o){lo=Math.min(lo,o.a);hi=Math.max(hi,o.b)}})});
+ var d0=new Date(lo);d0.setHours(0,0,0,0);lo=d0.getTime();var d1=new Date(hi);d1.setHours(0,0,0,0);hi=d1.getTime()+DAY;if(hi-lo<7*DAY)hi=lo+7*DAY;
+ var span=hi-lo,now=Date.now(),pc=function(t){return Math.max(0,Math.min(100,(t-lo)/span*100))},sd=function(t){return new Date(t).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})},used={};
+ var h="<div class=tl-row><div></div><div class=tl-ticks>"+[0,1,2,3,4].map(function(i){return "<span style=\"left:"+(i*25)+"%\">"+sd(lo+span*i/4)+"</span>"}).join("")+"</div></div>";
+ names.forEach(function(n){var ss=STAGES.filter(function(s){return g[n][s]}),a=Infinity,b=-Infinity;ss.forEach(function(s){a=Math.min(a,g[n][s].a);b=Math.max(b,g[n][s].b)});
+  h+="<div class=tl-row><div class=tl-name>"+esc(n)+"<small>"+(Math.round((b-a)/DAY)+1)+" days</small></div><div class=tl-lanes>"+(now>=lo&&now<=hi?"<div class=tl-today style=\"left:"+pc(now)+"%\"></div>":"")
+   +ss.map(function(s){var o=g[n][s],l=pc(o.a),w=Math.max(1.5,pc(o.b+DAY)-l);used[s]=1;
+    return "<div class=tl-lane><span class=tl-bar style=\"left:"+l+"%;width:"+w+"%;background:"+(TLC[s]||"#a2abbd")+"\" title=\""+esc(n+" · "+s+" · "+day(o.a)+(o.b-o.a>=DAY?" – "+day(o.b):"")+" · "+o.n+" trials · Pass "+o.ps+" · NG "+o.ng+"/"+o.q)+"\">"+esc(s)+"</span></div>"}).join("")+"</div></div>"});
+ h+="<div class=tl-leg>"+STAGES.filter(function(s){return used[s]}).map(function(s){return "<span><i style=\"background:"+TLC[s]+"\"></i>"+esc(s)+"</span>"}).join("")+(now>=lo&&now<=hi?"<span><i style=\"background:transparent;border-left:2px dashed #ff5a36;border-radius:0;width:0;height:10px\"></i>Today</span>":"")+"</div>";
+ el.innerHTML=h}
+var _rd9=rDash;rDash=function(){_rd9();tlRender()};tlRender();
 </script>
 </body>
 </html>
