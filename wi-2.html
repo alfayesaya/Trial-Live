@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work Instruction Generator</title>
+<style>
+:root{--pur:#7a60a1;--pur2:#864ea9;--ink:#373545;--mut:#6b6880;--line:#dcd8dc;--bg:#eef3f8;--ok:#1f9d63;--bad:#d6405a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:linear-gradient(135deg,#6b4496,#7a60a1);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}header a{color:#fff;font-size:13px;opacity:.9}
+.wrap{display:grid;grid-template-columns:430px 1fr;gap:16px;padding:16px;align-items:start}
+@media(max-width:1100px){.wrap{grid-template-columns:1fr}}
+.ctl{background:#fff;border-radius:14px;padding:6px 16px 16px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.ctl h2{font-size:14px;color:var(--pur);margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+label{display:block;font-size:11px;color:var(--mut);margin:8px 0 3px}
+input[type=text],input[type=date],input[type=number],select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:13px Arial;background:#fafafa}
+textarea{resize:vertical;min-height:54px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:600 13px Arial;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;background:var(--pur);color:#fff}
+button.ghost{background:#eee9f5;color:var(--pur)}button.danger{background:#fbe5e9;color:var(--bad)}button.small{padding:4px 9px;font-size:12px}
+button:disabled{opacity:.5;cursor:default}
+.sub{font-size:12px;color:var(--mut)}.msg{font-size:12px;margin-top:8px}
+.pr{display:grid;grid-template-columns:20px 1fr 1fr;gap:6px;align-items:center;margin:4px 0}
+.pr .k{font-size:12px}
+.ph{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ph div{border:1px solid var(--line);border-radius:8px;padding:6px;font-size:11px}
+.ph img{width:100%;height:80px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
+.step{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;background:#fcfbfe}
+.step textarea{min-height:46px;margin-bottom:4px}
+.pv{overflow:auto}
+/* ---------- document ---------- */
+#doc{background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.1);width:1123px;margin:0 auto;padding:10px;font-size:10px;line-height:1.3;color:#000}
+#doc table{border-collapse:collapse;width:100%}
+#doc td,#doc th{border:1px solid #000;padding:3px 5px;vertical-align:top}
+#doc .h{background:#ddebf7;font-weight:700;text-align:center;vertical-align:middle}
+#doc .lb{background:#f2f2f2;font-weight:700;width:96px}
+#doc .sig{height:42px}
+#doc .ctr{text-align:center;vertical-align:middle}
+#doc .pre{white-space:pre-wrap}
+#doc .big{font-size:13px;font-weight:700}
+#doc .body>tbody>tr>td{padding:0}
+#doc .stp td{border:1px solid #000}
+#doc .lp{padding:6px}
+#doc .lp h4{margin:0 0 3px;font-size:10px;background:#ddebf7;padding:2px 4px;border:1px solid #000}
+#doc .pt{width:100%;margin-bottom:8px}
+#doc .pt td{border:1px solid #555;padding:2px 4px}
+#doc .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#doc .grid figure{margin:0;border:1px solid #777;padding:3px}
+#doc .grid img{width:100%;height:135px;object-fit:contain;display:block;background:#fafafa}
+#doc .grid figcaption{font-size:9px;margin-top:2px;white-space:pre-wrap}
+#doc .warn{color:#d00;font-weight:700;text-align:center;font-size:11px}
+@page{size:A4 landscape;margin:6mm}
+@media print{body{background:#fff}header,.ctl{display:none!important}.wrap{display:block;padding:0}.pv{overflow:visible}#doc{box-shadow:none;margin:0;padding:0}#doc .stp tr,#doc .pt tr{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1>Work Instruction (WI) Generator</h1><a href="index.html">← Back to Panel Trial</a><span class="sub" style="color:#e9e2f3">Uses the same database as the Panel Trial. Parameters and photos come from the selected trial of each project / part.</span></header>
+<div class="wrap">
+<div class="ctl">
+ <h2>1 · Source data</h2>
+ <label>Project</label><select id="s_proj"></select>
+ <div class="row2"><div><label>Part</label><select id="s_part"></select></div><div><label>Method</label><select id="s_meth"></select></div></div>
+ <label>Source trial (parameters &amp; photos)</label><select id="s_trial"></select>
+ <div class="sub" id="s_info" style="margin-top:6px"></div>
+ <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="ghost small" id="b_reset" type="button">Reset to auto data</button><button class="small" id="b_save" type="button">Save WI (revision)</button></div>
+ <div class="msg" id="msg"></div>
+
+ <h2>2 · Document information</h2>
+ <div class="row2"><div><label>WI No.</label><input type="text" id="m_wiNo"></div><div><label>Date</label><input type="date" id="m_date"></div></div>
+ <div class="row2"><div><label>Customer</label><input type="text" id="m_customer"></div><div><label>Revision</label><input type="text" id="m_rev"></div></div>
+ <div class="row2"><div><label>Part name</label><input type="text" id="m_partName"></div><div><label>Part number</label><input type="text" id="m_partNo"></div></div>
+ <div class="row2"><div><label>Process (method)</label><input type="text" id="m_section"></div><div><label>Paint / material</label><input type="text" id="m_paint"></div></div>
+ <div class="row2"><div><label>Type of thinner</label><input type="text" id="m_thinner"></div><div><label>Type (fixture)</label><input type="text" id="m_type"></div></div>
+ <div class="row2"><div><label>Cycle time</label><input type="text" id="m_cycle"></div><div><label>Qty production (pcs/h)</label><input type="text" id="m_qty"></div></div>
+ <div class="row2"><div><label>Operator</label><input type="text" id="m_operator"></div><div><label>Cleaning plate</label><input type="text" id="m_clean"></div></div>
+ <div class="row2"><div><label>Prepared by</label><input type="text" id="m_prepared"></div><div><label>Checked by</label><input type="text" id="m_checked"></div></div>
+ <label>Approved by</label><input type="text" id="m_approved">
+ <div class="row2"><div><label>Document no.</label><input type="text" id="m_docNo"></div><div><label>Document revision</label><input type="text" id="m_docRev"></div></div>
+ <div class="row2"><div><label>Document date</label><input type="text" id="m_docDate"></div><div><label>Effective date</label><input type="text" id="m_effective"></div></div>
+
+ <h2>3 · Parameters (from the source trial)</h2><div id="e_params"></div>
+ <h2>4 · Production limit (position &amp; color)</h2><div id="e_limits"></div>
+ <h2>5 · Photos <span class="sub">(tick the ones to show, max 8)</span></h2><div class="ph" id="e_photos"></div>
+ <h2>6 · Working procedure</h2><div id="e_steps"></div><button class="ghost small" id="b_addstep" type="button">＋ Add step</button>
+ <h2>7 · Output</h2>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="b_print" type="button">Print / Save as PDF</button><button class="ghost" id="b_xlsx" type="button">Export Excel (.xlsx)</button></div>
+ <div class="msg" id="msg2"></div>
+</div>
+<div class="pv"><div id="doc"></div></div>
+</div>
+<script>
+var SB="https://edmylqrsinorprliaoxu.supabase.co",KEY="sb_publishable_xm8If-u4NuGkydo4ULg-hQ_wBrdEDec";
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+async function sb(m,t,b,q,pref){var r=await fetch(SB+"/rest/v1/"+t+(q||""),{method:m,headers:{apikey:KEY,"Content-Type":"application/json",Prefer:pref||"return=minimal"},body:b?JSON.stringify(b):undefined});if(!r.ok)throw new Error(await r.text());return m=="GET"?r.json():null}
+function en(s){return String(s==null?"":s).replace(/\s*\/\s*[^\/()]*[\u3000-\u9fff\uff00-\uffef][^\/()]*/g,function(m){return /\s$/.test(m)?" ":""}).replace(/\s+/g," ").trim()}
+function toast(t,c){var m=$("msg");m.textContent=t;m.style.color=c||"var(--mut)"}
+/* ---------- legacy value normalisation (same rules as the Panel Trial) ---------- */
+var LEGPK={"Mode spray":"Spray mode","Rasio cat":"Paint ratio","Kode masking":"Masking code","Tekanan udara (MPa)":"Air pressure (MPa)","Frek. cleaning mask (pcs)":"Mask cleaning freq. (pcs)","Konsumsi cat (g/pcs)":"Paint consumption (g/pcs)","Jumlah tampo (kali)":"Number of pads (times)","Warna ink":"Ink color","Viskositas (KU)":"Viscosity (KU)","Delay transfer ke part (s)":"Delay transfer to part (s)","Jarak rear/front stopper (mm)":"Rear/front stopper distance (mm)","Din cup (detik)":"Din cup (s)"};
+var STAGES=["EP","FEP","PP2K","PP3K","Other Trial"];
+var PAR={"Handspray":["Spray mode","CT Cat","Paint ratio","Spray cycle time (s)","Masking code","Air pressure (MPa)","Mask cleaning freq. (pcs)","Paint consumption (g/pcs)"],"Pad Print":["Number of pads (times)","Ink color","Viscosity (KU)","Rubber head","Plate depth (mm)","Delay pick up ink (s)","Delay transfer to part (s)","Rear/front stopper distance (mm)","Cycle time (s)"]};
+var PID={"Spray mode":"Mode spray","CT Cat":"CT Cat","Paint ratio":"Rasio cat","Spray cycle time (s)":"Waktu siklus spray (s)","Masking code":"Kode masking","Air pressure (MPa)":"Tekanan udara (MPa)","Mask cleaning freq. (pcs)":"Frekuensi cleaning mask (pcs)","Paint consumption (g/pcs)":"Konsumsi cat (g/pcs)","Number of pads (times)":"Jumlah tampo (kali)","Ink color":"Warna ink","Viscosity (KU)":"Viskositas (KU)","Rubber head":"Rubber head","Plate depth (mm)":"Kedalaman plate (mm)","Delay pick up ink (s)":"Delay ambil ink (s)","Delay transfer to part (s)":"Delay transfer ke part (s)","Rear/front stopper distance (mm)":"Jarak stopper depan/belakang (mm)","Cycle time (s)":"Cycle time (s)","Din cup (s)":"Din cup (detik)"};
+function normTrial(r){var p={};Object.keys(r.params||{}).forEach(function(k){var nk=LEGPK[k]||k,v=r.params[k];if(nk=="Spray mode"&&v=="Mesin")v="Machine";p[nk]=v});
+ return {id:r.id,at:r.trial_at||0,stage:r.stage=="Trial Lain"?"Other Trial":r.stage,method:r.method,pos:r.pos,mc:r.mc||"",qty:r.qty||0,ng:r.ng||0,res:r.res,params:p,photos:r.photos||[],mp:r.machine_photos||{},paint:r.paint_color==="Cat trial"?"Trial paint":(r.paint_color||""),no:r.trial_no||1,by:r.by_name||""}}
+/* ---------- state ---------- */
+var P=[],TR=[],SC=[],CUR={project:"",part:"",method:"",trial:null},DOC=null;
+function fdate(ts){var d=new Date(ts);return isNaN(d)?"":d.toISOString().slice(0,10)}
+function tri(id,e,z){return [id,e,z].filter(Boolean).join("\n")}
+/* ---------- loading ---------- */
+async function loadProjects(){try{P=await sb("GET","projects",null,"?select=*&order=ts.asc");$("s_proj").innerHTML=P.map(function(p){return "<option>"+esc(p.name)+"</option>"}).join("");if(P.length)await pickProject()}catch(e){toast("Cannot load projects: "+String(e.message).slice(0,120),"var(--bad)")}}
+async function pickProject(){var n=$("s_proj").value;CUR.project=n;toast("Loading "+n+"…");
+ try{var a=await sb("GET","trials",null,"?select=*&project=eq."+encodeURIComponent(n)+"&order=trial_at.desc"),b=await sb("GET","sections",null,"?select=*&project=eq."+encodeURIComponent(n)+"&section=in.(decoplan,prod_limit,wi_doc)");TR=a.map(normTrial);SC=b}catch(e){toast("Load failed: "+String(e.message).slice(0,120),"var(--bad)");return}
+ var p=P.filter(function(x){return x.name==n})[0],parts=(p&&p.parts)||[];$("s_part").innerHTML=parts.length?parts.map(function(x){return "<option>"+esc(x)+"</option>"}).join(""):"<option value=\"\">(no parts)</option>";toast("");await pickPart()}
+async function pickPart(){CUR.part=$("s_part").value;var ms=Array.from(new Set(TR.filter(function(t){return t.pos==CUR.part}).map(function(t){return t.method})));if(!ms.length)ms=["Pad Print","Handspray"];
+ $("s_meth").innerHTML=ms.map(function(m){return "<option>"+esc(m)+"</option>"}).join("");pickMethod()}
+function rank(t){return (t.res=="Pass"?1000:t.res=="Hold"?500:0)+STAGES.indexOf(t.stage)*10}
+function candidates(){return TR.filter(function(t){return t.pos==CUR.part&&t.method==CUR.method}).sort(function(a,b){return rank(b)-rank(a)||b.at-a.at})}
+function pickMethod(){CUR.method=$("s_meth").value;var c=candidates();
+ $("s_trial").innerHTML=c.length?c.map(function(t,i){return "<option value=\""+esc(t.id)+"\">"+(i==0?"★ ":"")+esc(t.stage)+" · T"+t.no+" · "+esc(fdate(t.at))+" · "+esc(t.res)+" · "+esc(t.mc||"-")+" · "+(t.photos.length+Object.keys(t.mp).reduce(function(a,k){return a+(t.mp[k]||[]).length},0))+" photos</option>"}).join(""):"<option value=\"\">(no trial for this part &amp; method)</option>";
+ loadDoc()}
+function curTrial(){var id=$("s_trial").value;return TR.filter(function(t){return String(t.id)==String(id)})[0]||null}
+function saved(){var y=SC.filter(function(s){return s.section=="wi_doc"})[0];if(!y)return null;var r=(y.rows||[]).filter(function(r){return r[0]==CUR.part&&r[1]==CUR.method})[0];if(!r)return null;try{var d=JSON.parse(r[2]);d._ts=r[4];return d}catch(e){return null}}
+function loadDoc(){CUR.trial=curTrial();var s=saved();if(s){DOC=s;toast("Loaded the saved WI (rev "+(s.meta.rev||"-")+"). Use “Reset to auto data” to rebuild it from the trial.")}else{DOC=buildAuto()}
+ var t=CUR.trial;$("s_info").textContent=t?("Source: "+t.stage+" T"+t.no+" · "+fdate(t.at)+" · machine "+(t.mc||"-")+" · result "+t.res+" · by "+(t.by||"-")):"No trial recorded for this part and method yet – fill the parameters manually.";fillForm();render()}
+/* ---------- auto data ---------- */
+function planRows(){var y=SC.filter(function(s){return s.section=="decoplan"})[0];return y?(y.rows||[]).map(function(r){return {job:r[0],pos:r[1],part:r[2],method:r[3],proc:r[4],color:r[5]}}).filter(function(x){return en(x.part)==CUR.part}):[]}
+function limRows(){var out=[],seen={};SC.filter(function(s){return s.section=="prod_limit"}).sort(function(a,b){return STAGES.indexOf(b.stage)-STAGES.indexOf(a.stage)}).forEach(function(y){(y.rows||[]).forEach(function(r){if(r[1]!=CUR.part)return;var k=(r[2]+"|"+r[3]).toLowerCase();if(seen[k])return;seen[k]=1;out.push({pos:r[2]||"",color:r[3]||"",note:r[4]||"",photos:String(r[5]||"").split(/\s+/).filter(Boolean),on:true})})});return out}
+function paramList(t){var out=[],keys=(PAR[CUR.method]||[]).slice();if(t)Object.keys(t.params).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k)});
+ keys.forEach(function(k){var v=t&&t.params[k];if(v!=null&&String(v)!=="")out.push({k:k,v:String(v),on:true})});
+ if(t&&t.mc)out.unshift({k:"Machine / Line",v:t.mc,on:true});if(t&&t.paint)out.splice(t.mc?1:0,0,{k:"Paint color",v:t.paint,on:true});return out}
+function photoList(t,lims){var out=[];if(t){(t.photos||[]).forEach(function(u,i){out.push({url:u,cap:tri("Foto produk "+(i+1),"Product photo "+(i+1),"产品照片 "+(i+1)),on:i<4})});
+  [["hmi","HMI parameter","参数 HMI"],["speed","Speed parameter","速度参数"],["angin","Air parameter","空气参数"],["proses","Process parameter","工艺参数"]].forEach(function(c){((t.mp||{})[c[0]]||[]).slice(0,2).forEach(function(u,i){out.push({url:u,cap:tri("Parameter mesin – "+c[1],"Machine parameter – "+c[1],c[2]),on:i==0})})})}
+ (lims||[]).forEach(function(l){l.photos.slice(0,1).forEach(function(u){out.push({url:u,cap:tri("Limit sample "+l.pos+" – "+l.color,"Limit sample "+l.pos+" – "+l.color,"限度样品"),on:false})})});
+ var n=0;out.forEach(function(p){if(p.on){n++;if(n>8)p.on=false}});return out}
+function sampleOf(t,key){var v=t&&t.params[key];return v}
+function buildAuto(){var t=curTrial(),lims=limRows(),plan=planRows().sort(function(a,b){return Number(a.job)-Number(b.job)}),pm=t?paramList(t):paramList(null);
+ var ct=sampleOf(t,"Cycle time (s)")||sampleOf(t,"Spray cycle time (s)")||"",ctn=parseFloat(String(ct).replace(",",".")),cols=Array.from(new Set(plan.map(function(x){return en(x.color)}).filter(Boolean)));
+ var meta={wiNo:"",customer:"",section:CUR.method,paint:(t&&t.paint)||cols.join(", "),thinner:"",partName:CUR.part,partNo:"",date:new Date().toISOString().slice(0,10),rev:"0",cycle:ct?ct+" s":"",operator:"1 orang",qty:ctn>0?String(Math.round(3600/ctn*0.85)):"",type:"",clean:"",prepared:"",checked:"",approved:"",docNo:"IK-ENG-05",docRev:"2",docDate:"",effective:""};
+ return {meta:meta,params:pm,limits:lims,photos:photoList(t,lims),steps:defaultSteps(CUR.method,t,plan,lims)}}
+function defaultSteps(method,t,plan,lims){var mc=(t&&t.mc)||"",pos=Array.from(new Set(plan.map(function(x){return en(x.pos)}).filter(Boolean)));if(!pos.length)pos=Array.from(new Set((lims||[]).map(function(l){return l.pos}).filter(Boolean)));
+ var seq=plan.map(function(x){return en(x.color)}).filter(Boolean),np=(t&&t.params["Number of pads (times)"])||plan.filter(function(x){return /pad/i.test(x.method)}).length||seq.length||"";
+ var prep={title:tri("1. Persiapan Kerja","Work Preparation","工作准备"),
+  exp:tri("Bersihkan part dengan majun kering sebelum dipasang pada jig, pastikan tidak ada debu / noda.","Clean the part with a dry cloth before loading it on the jig; make sure there is no dust or stain.","装夹前用干布清洁零件，确保无灰尘/污渍。"),
+  q:tri("* Part bersih","  Clean part","  清洁部件")+"\n"+tri("* Part tidak ada cacat","  No damaged part","  无损坏部件"),op:"Manual",rm:tri("* Majun","  Cloth","  布")};
+ var setting={title:tri("2. Proses Setting","Setting process","设置过程"),
+  exp:tri("Setting pada mesin "+(mc||"…"),"Setting on machine "+(mc||"…"),"机台设定 "+(mc||"…"))+"\n\n"+tri("Atur parameter sesuai tabel parameter.","Set the parameters according to the parameter table.","按参数表设定参数。"),
+  q:tri("Pastikan produk terpasang di jig dengan benar dan kencang.","Make sure the product is placed on the jig correctly and firmly.","确保产品正确牢固地装在治具上。"),
+  op:tri("* Samakan warna sesuai limit dan SAS sample.","  Match the color with the limit and the SAS sample.","  根据限度样品和SAS样品对色。"),rm:tri("* Jig","","")+"\n"+tri("* Mesin "+mc,"","")};
+ var box={title:tri("5. Penataan Box","Box arrangement","装箱"),exp:tri("Pastikan produk sudah kering sebelum dimasukkan ke box.","Make sure the product is dry before putting it in the box.","确保产品干燥后再装箱。"),
+  q:tri("Tata produk sesuai posisi pada box, tidak saling bersentuhan.","Arrange the products according to their position in the box; they must not touch each other.","按位置排列，产品之间不得接触。"),op:"Manual",rm:tri("1 box = … pcs","","")};
+ var steps=[prep,setting];
+ if(/pad/i.test(method)){
+  steps.push({title:tri("3. Proses Padprint "+(np?np+"X":""),"Pad print process "+(np?np+"X":""),"移印工艺 "+(np?np+"X":"")),exp:seq.length?seq.join(" → "):tri("Proses tampo sesuai urutan.","Pad printing in sequence.","按顺序移印。"),
+   q:tri("Posisi tampo harus sesuai, ketebalan sesuai sample.","The pad position must match and the thickness must match the sample.","移印位置必须一致，厚度与样品一致。"),op:tri("Samakan warna sesuai limit dan SAS sample.","Match the color with the limit and the SAS sample.","根据限度样品和SAS样品对色。"),rm:tri("* Sample OK","  Limit sample & SAS sample","")});
+ }else{
+  steps.push({title:tri("3. Proses Spray","Spray process","喷涂工艺"),exp:tri("Spray sesuai parameter: tekanan udara, rasio cat, dan jumlah lapisan.","Spray according to the parameters: air pressure, paint ratio and number of coats.","按参数喷涂：气压、油漆比例和喷涂层数。"),
+   q:tri("Tebal cat merata, tidak ada orange peel, kebocoran (bleeding), dan debu.","Even paint thickness, no orange peel, no bleeding and no dust.","油漆厚度均匀，无橘皮、渗漏和灰尘。"),op:tri("Samakan warna sesuai limit dan SAS sample.","Match the color with the limit and the SAS sample.","根据限度样品和SAS样品对色。"),rm:tri("* Cek viskositas (Din cup)","  Check the viscosity (Din cup)","")});
+ }
+ (pos.length?pos:[""]).forEach(function(ps,i){var L=(lims||[]).filter(function(l){return !ps||l.pos.toLowerCase()==ps.toLowerCase()}).map(function(l){return l.pos+" – "+l.color+(l.note?" ("+l.note+")":"")}).join("; ");
+  steps.push({title:tri("4"+String.fromCharCode(97+i)+". "+(ps||"Hasil akhir"),"Visual check"+(ps?" – "+ps:""),"外观检查"),
+   exp:tri("Periksa hasil"+(ps?" pada posisi "+ps:"")+" dengan sample.","Check the result"+(ps?" at position "+ps:"")+" against the sample.","对照样品检查"+(ps?"（"+ps+"）":"")+"。"),
+   q:tri("Posisi sesuai, warna sesuai limit, adhesi OK, tidak ada bagian yang tidak tercetak/tercat.","Position OK, color within the limit, adhesion OK, nothing missing.","位置正确，颜色在限度内，附着力合格，无漏印/漏喷。"),op:"Manual"+(L?"\n"+L:""),
+   rm:tri("* Sample OK","  Limit & SAS sample","")+"\n"+tri("* Diperiksa oleh QC","  Checked by QC","  QC检查")})});
+ steps.push(box);return steps}
+/* ---------- form <-> doc ---------- */
+var MKEYS=["wiNo","date","customer","rev","partName","partNo","section","paint","thinner","type","cycle","qty","operator","clean","prepared","checked","approved","docNo","docRev","docDate","effective"];
+function fillForm(){MKEYS.forEach(function(k){$("m_"+k).value=DOC.meta[k]||""});renderParams();renderLimits();renderPhotos();renderSteps()}
+function readMeta(){MKEYS.forEach(function(k){DOC.meta[k]=$("m_"+k).value})}
+function renderParams(){$("e_params").innerHTML=DOC.params.length?DOC.params.map(function(p,i){return "<div class=pr><input type=checkbox data-pi="+i+(p.on?" checked":"")+"><input type=text class=k data-pk="+i+" value=\""+esc(p.k)+"\"><input type=text data-pv="+i+" value=\""+esc(p.v)+"\"></div>"}).join("")+"<button class='ghost small' id=b_addp type=button>＋ Parameter</button>":"<div class=sub>No parameters found for this trial.</div><button class='ghost small' id=b_addp type=button>＋ Parameter</button>"}
+function renderLimits(){$("e_limits").innerHTML=DOC.limits.length?DOC.limits.map(function(l,i){return "<div class=pr><input type=checkbox data-li="+i+(l.on?" checked":"")+"><input type=text data-lp="+i+" value=\""+esc(l.pos)+"\"><input type=text data-lc="+i+" value=\""+esc(l.color)+"\"></div>"}).join(""):"<div class=sub>No production limit entered for this part yet (Panel Trial → Readiness &amp; Lab → Production Limit).</div>"}
+function renderPhotos(){$("e_photos").innerHTML=DOC.photos.length?DOC.photos.map(function(p,i){return "<div><img src=\""+esc(p.url)+"\" loading=lazy><label style='margin:0'><input type=checkbox data-hi="+i+(p.on?" checked":"")+"> show</label><textarea data-hc="+i+" style='min-height:48px;font-size:11px'>"+esc(p.cap)+"</textarea></div>"}).join(""):"<div class=sub>No photos on this trial.</div>"}
+function renderSteps(){$("e_steps").innerHTML=DOC.steps.map(function(s,i){return "<div class=step><label>Step title</label><textarea data-st="+i+" data-f=title>"+esc(s.title)+"</textarea><label>Work explanation</label><textarea data-st="+i+" data-f=exp>"+esc(s.exp)+"</textarea><label>Quality point</label><textarea data-st="+i+" data-f=q>"+esc(s.q)+"</textarea><label>Operation point</label><textarea data-st="+i+" data-f=op>"+esc(s.op)+"</textarea><label>Remark</label><textarea data-st="+i+" data-f=rm>"+esc(s.rm)+"</textarea><button class='danger small' data-sdel="+i+" type=button>Delete step</button></div>"}).join("")}
+document.addEventListener("input",function(e){var t=e.target,d=t.dataset||{};if(!DOC)return;
+ if(t.id&&t.id.indexOf("m_")==0){readMeta()}
+ else if(d.pk!=null)DOC.params[+d.pk].k=t.value;else if(d.pv!=null)DOC.params[+d.pv].v=t.value;
+ else if(d.lp!=null)DOC.limits[+d.lp].pos=t.value;else if(d.lc!=null)DOC.limits[+d.lc].color=t.value;
+ else if(d.hc!=null)DOC.photos[+d.hc].cap=t.value;else if(d.st!=null)DOC.steps[+d.st][d.f]=t.value;else return;render()});
+document.addEventListener("change",function(e){var t=e.target,d=t.dataset||{};if(!DOC)return;
+ if(d.pi!=null)DOC.params[+d.pi].on=t.checked;else if(d.li!=null)DOC.limits[+d.li].on=t.checked;
+ else if(d.hi!=null){if(t.checked&&DOC.photos.filter(function(p){return p.on}).length>=8){t.checked=false;toast("Maximum 8 photos.","var(--bad)");return}DOC.photos[+d.hi].on=t.checked}else return;render()});
+document.addEventListener("click",function(e){var t=e.target,d=t.dataset||{};if(!DOC)return;
+ if(t.id=="b_addp"){DOC.params.push({k:"",v:"",on:true});renderParams()}
+ else if(d.sdel!=null){DOC.steps.splice(+d.sdel,1);renderSteps();render()}});
+$("b_addstep").onclick=function(){DOC.steps.push({title:"",exp:"",q:"",op:"",rm:""});renderSteps();render()};
+$("s_proj").onchange=pickProject;$("s_part").onchange=pickPart;$("s_meth").onchange=pickMethod;
+$("s_trial").onchange=function(){var t=curTrial();CUR.trial=t;if(!DOC)return;var lims=DOC.limits;DOC.params=paramList(t);DOC.photos=photoList(t,lims);$("s_info").textContent=t?("Source: "+t.stage+" T"+t.no+" · "+fdate(t.at)+" · machine "+(t.mc||"-")+" · result "+t.res):"";renderParams();renderPhotos();render();toast("Parameters and photos updated from the selected trial.")};
+$("b_reset").onclick=function(){DOC=buildAuto();fillForm();render();toast("Rebuilt from the trial data.")};
+$("b_save").onclick=async function(){readMeta();var b=$("b_save");b.disabled=true;toast("Saving…");
+ try{var y=SC.filter(function(s){return s.section=="wi_doc"})[0],rows=((y&&y.rows)||[]).filter(function(r){return !(r[0]==CUR.part&&r[1]==CUR.method)});
+  rows.push([CUR.part,CUR.method,JSON.stringify(DOC),DOC.meta.rev||"",String(Date.now())]);
+  await sb("POST","sections",[{project:CUR.project,stage:"ALL",section:"wi_doc",rows:rows,ts:Date.now()}],"?on_conflict=project,stage,section","resolution=merge-duplicates,return=minimal");
+  if(y)y.rows=rows;else SC.push({project:CUR.project,stage:"ALL",section:"wi_doc",rows:rows});toast("Saved ✓ (revision "+(DOC.meta.rev||"-")+")","var(--ok)")}
+ catch(e){toast("Save failed: "+String(e.message).slice(0,120),"var(--bad)")}b.disabled=false};
+/* ---------- preview / print ---------- */
+function render(){if(!DOC)return;var m=DOC.meta,on=function(a){return a.filter(function(x){return x.on})},ph=on(DOC.photos).slice(0,8),prm=on(DOC.params).filter(function(p){return p.k||p.v}),lim=on(DOC.limits);
+ var idl=function(k){return PID[k]&&PID[k]!=k?"<br><span style='color:#555'>"+esc(PID[k])+"</span>":""};
+ var h="<table><tr><td class='h big' colspan=2 style='width:30%'>INSTRUKSI KERJA / WORK INSTRUCTION / 工作指令</td><td class='lb' style='text-align:center'>WI NO.<br><span class=big>"+esc(m.wiNo)+"</span></td><td class=pre>Cycle Time : "+esc(m.cycle)+"</td><td class='h' style='width:16%'>Prepared<br>编制</td><td class='h' style='width:16%'>Checked by<br>审核</td><td class='h' style='width:16%'>Approved<br>批准</td></tr>"
+ +"<tr><td class=lb>Customer<br>客戶</td><td colspan=2>"+esc(m.customer)+"</td><td class=pre>Operator : "+esc(m.operator)+"</td><td class=sig rowspan=3></td><td class=sig rowspan=3></td><td class=sig rowspan=3></td></tr>"
+ +"<tr><td class=lb>Material Cat / Paint<br>油漆材料</td><td colspan=2>"+esc(m.paint)+"</td><td>Qty Production : "+esc(m.qty)+" pcs/h</td></tr>"
+ +"<tr><td class=lb>Part Name<br>零件名称</td><td colspan=2>"+esc(m.partName)+"</td><td>Type : "+esc(m.type)+"</td></tr>"
+ +"<tr><td class=lb>Part Number<br>零件号</td><td>"+esc(m.partNo)+"</td><td class=lb>Revisi / Rev<br>"+esc(m.rev)+"</td><td>Cleaning Plate : "+esc(m.clean)+"</td><td class=ctr>"+esc(m.prepared)+"</td><td class=ctr>"+esc(m.checked)+"</td><td class=ctr>"+esc(m.approved)+"</td></tr>"
+ +"<tr><td class=lb>Process<br>工艺</td><td>"+esc(m.section)+"</td><td class=lb>Tanggal / Date<br>"+esc(m.date)+"</td><td>Type of Thinner : "+esc(m.thinner)+"</td><td colspan=3></td></tr></table>";
+ var left="<div class=lp><h4>Parameter proses / Process parameters / 工艺参数</h4><table class=pt>"+(prm.length?prm.map(function(p){return "<tr><td style='width:62%'>"+esc(p.k)+idl(p.k)+"</td><td><b>"+esc(p.v)+"</b></td></tr>"}).join(""):"<tr><td>-</td></tr>")+"</table>"
+  +(lim.length?"<h4>Limit produksi / Production limit (posisi &amp; warna)</h4><table class=pt>"+lim.map(function(l){return "<tr><td>"+esc(l.pos)+"</td><td><b>"+esc(l.color)+"</b></td></tr>"}).join("")+"</table>":"")
+  +(ph.length?"<div class=grid>"+ph.map(function(p){return "<figure><img src=\""+esc(p.url)+"\"><figcaption>"+esc(p.cap)+"</figcaption></figure>"}).join("")+"</div>":"")+"</div>";
+ var steps="<table class=stp><tr><td class='h' style='width:24%'>Work Explanation<br>工作说明</td><td class='h' style='width:27%'>Quality Point<br>品质要点</td><td class='h' style='width:27%'>Operation Point<br>操作要点</td><td class='h'>Remark<br>备注</td></tr>"
+  +DOC.steps.map(function(s){return "<tr><td class=pre><b>"+esc(s.title)+"</b>\n"+esc(s.exp)+"</td><td class=pre>"+esc(s.q)+"</td><td class=pre>"+esc(s.op)+"</td><td class=pre>"+esc(s.rm)+"</td></tr>"}).join("")+"</table>";
+ var foot="<table style='margin-top:4px'><tr><td class=warn colspan=4>APABILA MENEMUKAN TIDAK KESESUAIAN PADA PART / PROSES, INFORMASIKAN KE PIMPINAN<br>IF ANY NON-CONFORMITY IS FOUND ON THE PART / PROCESS, INFORM THE SUPERVISOR · 若发现零件/工艺不符，请通知主管</td></tr><tr><td>No. Dokumen : "+esc(m.docNo)+"</td><td>Revisi : "+esc(m.docRev)+"</td><td>"+esc(m.docDate)+"</td><td>Tanggal Berlaku : "+esc(m.effective)+"</td></tr></table>";
+ $("doc").innerHTML=h+"<table class=body style='margin-top:4px'><tr><td style='width:34%;vertical-align:top'>"+left+"</td><td style='vertical-align:top'>"+steps+"</td></tr></table>"+foot;fitScreen()}
+function fitScreen(){var d=$("doc"),box=d.parentNode;d.style.zoom=1;var w=box.clientWidth-6;d.style.zoom=Math.min(1,w/d.offsetWidth)}
+function fitPrint(){var d=$("doc"),W=1077,H=735,wpx=1123,z=1;for(var i=0;i<5;i++){d.style.width=wpx+"px";d.style.zoom=1;var h=d.offsetHeight;z=Math.min(1,H/h);var nw=Math.round(W/z);if(Math.abs(nw-wpx)<6)break;wpx=nw}if(z<.55)z=.55;d.style.zoom=z}
+window.addEventListener("resize",fitScreen);window.addEventListener("beforeprint",fitPrint);window.addEventListener("afterprint",function(){$("doc").style.width="";fitScreen()});
+$("b_print").onclick=function(){readMeta();render();window.print()};
+/* ---------- Excel export (ExcelJS is loaded only when needed) ---------- */
+function loadScript(u){return new Promise(function(res,rej){var s=document.createElement("script");s.src=u;s.onload=res;s.onerror=function(){rej(new Error("Cannot load "+u+" (internet needed)"))};document.head.appendChild(s)})}
+async function photoJpeg(url,cap,maxW){var b=await (await fetch(url)).blob(),bm=await createImageBitmap(b),sc=Math.min(1,maxW/bm.width),w=Math.round(bm.width*sc),ih=Math.round(bm.height*sc),c=document.createElement("canvas"),ctx;
+ var capLines=[];ctx=c.getContext("2d");ctx.font="13px Arial";String(cap||"").split("\n").forEach(function(l){var cur="";l.split(" ").forEach(function(wd){var t=cur?cur+" "+wd:wd;if(ctx.measureText(t).width>w-8&&cur){capLines.push(cur);cur=wd}else cur=t});capLines.push(cur)});capLines=capLines.slice(0,5);
+ var ch=capLines.length?capLines.length*16+8:0;c.width=w;c.height=ih+ch;ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bm,0,0,w,ih);ctx.fillStyle="#000";ctx.font="13px Arial";capLines.forEach(function(l,i){ctx.fillText(l,4,ih+16+i*16)});
+ var jb=await new Promise(function(r){c.toBlob(r,"image/jpeg",.82)});return {buf:await jb.arrayBuffer(),w:c.width,h:c.height}}
+function estLines(txt,cpl){return String(txt||"").split("\n").reduce(function(a,l){return a+Math.max(1,Math.ceil(l.length/cpl))},0)}
+async function exportXlsx(){readMeta();var b=$("b_xlsx");b.disabled=true;$("msg2").textContent="Preparing Excel…";
+ try{if(typeof ExcelJS=="undefined")await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  var m=DOC.meta,wb=new ExcelJS.Workbook(),ws=wb.addWorksheet("WI",{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.3,bottom:.3,header:.1,footer:.1}}});
+  var W=[22,16,24,26,18,50,38,36,24];W.forEach(function(w,i){ws.getColumn(i+1).width=w});
+  var thin={style:"thin",color:{argb:"FF000000"}},BD={top:thin,left:thin,bottom:thin,right:thin},FILL={type:"pattern",pattern:"solid",fgColor:{argb:"FFDDEBF7"}},GR={type:"pattern",pattern:"solid",fgColor:{argb:"FFF2F2F2"}};
+  function put(r1,c1,r2,c2,v,o){o=o||{};if(r1!=r2||c1!=c2)ws.mergeCells(r1,c1,r2,c2);var c=ws.getCell(r1,c1);c.value=v;c.font={name:"Arial",size:o.sz||9,bold:!!o.b,color:o.col?{argb:o.col}:undefined};c.alignment={wrapText:true,vertical:o.v||"top",horizontal:o.h||"left"};if(o.fill)c.fill=o.fill;
+   for(var r=r1;r<=r2;r++)for(var cc=c1;cc<=c2;cc++){var x=ws.getCell(r,cc);x.border=BD;if(o.fill)x.fill=o.fill}}
+  var on=function(a){return a.filter(function(x){return x.on})},prm=on(DOC.params).filter(function(p){return p.k||p.v}),lim=on(DOC.limits),ph=on(DOC.photos).slice(0,8);
+  put(1,1,1,3,"INSTRUKSI KERJA / WORK INSTRUCTION / 工作指令",{b:true,sz:11,h:"center",v:"middle",fill:FILL});put(1,4,1,4,"WI NO.: "+m.wiNo,{b:true,h:"center",v:"middle",fill:GR});put(1,5,1,6,"Cycle Time : "+m.cycle,{v:"middle"});
+  put(1,7,1,7,"Prepared / 编制",{b:true,h:"center",v:"middle",fill:FILL});put(1,8,1,8,"Checked by / 审核",{b:true,h:"center",v:"middle",fill:FILL});put(1,9,1,9,"Approved / 批准",{b:true,h:"center",v:"middle",fill:FILL});
+  var info=[["Customer / 客戶",m.customer,"Operator : "+m.operator],["Material Cat / Paint / 油漆材料",m.paint,"Qty Production : "+m.qty+" pcs/h"],["Part Name / 零件名称",m.partName,"Type : "+m.type]];
+  info.forEach(function(r,i){put(2+i,1,2+i,1,r[0],{b:true,fill:GR,v:"middle"});put(2+i,2,2+i,4,r[1],{v:"middle"});put(2+i,5,2+i,6,r[2],{v:"middle"})});
+  put(2,7,4,7,"");put(2,8,4,8,"");put(2,9,4,9,"");
+  put(5,1,5,1,"Part Number / 零件号",{b:true,fill:GR,v:"middle"});put(5,2,5,2,m.partNo,{v:"middle"});put(5,3,5,3,"Revisi : "+m.rev,{b:true,fill:GR,v:"middle"});put(5,4,5,4,"Cleaning Plate : "+m.clean,{v:"middle"});put(5,5,5,6,"Type of Thinner : "+m.thinner,{v:"middle"});
+  put(5,7,5,7,m.prepared,{h:"center",v:"middle"});put(5,8,5,8,m.checked,{h:"center",v:"middle"});put(5,9,5,9,m.approved,{h:"center",v:"middle"});
+  [1,2,3,4,5].forEach(function(r,i){ws.getRow(r).height=i==0?30:i<4?22:26});
+  put(6,1,6,5,"Parameter proses / Process parameters / 工艺参数 · Process: "+m.section+" · Date: "+m.date,{b:true,fill:FILL,h:"center",v:"middle"});
+  put(6,6,6,9,"Working Procedure / Prosedur Kerja / 工作程序",{b:true,fill:FILL,h:"center",v:"middle"});ws.getRow(6).height=20;
+  ["Work Explanation\n工作说明","Quality Point\n品质要点","Operation Point\n操作要点","Remark\n备注"].forEach(function(t,i){put(7,6+i,7,6+i,t,{b:true,fill:FILL,h:"center",v:"middle"})});ws.getRow(7).height=28;
+  var cpl=[W[5]*1.25,W[6]*1.25,W[7]*1.25,W[8]*1.25],stepH=0;
+  DOC.steps.forEach(function(s,i){var r=8+i,cells=[(s.title?s.title+"\n":"")+s.exp,s.q,s.op,s.rm];cells.forEach(function(t,j){put(r,6+j,r,6+j,t,{})});
+   var ln=Math.max.apply(null,cells.map(function(t,j){return estLines(t,cpl[j])})),h=Math.min(409,Math.max(34,ln*12+8));ws.getRow(r).height=h;stepH+=h});
+  var lastR=8+DOC.steps.length-1;
+  var txt="Parameter / Parameter / 参数\n"+prm.map(function(p){return "• "+p.k+(PID[p.k]&&PID[p.k]!=p.k?" / "+PID[p.k]:"")+" : "+p.v}).join("\n")+(lim.length?"\n\nLimit produksi / Production limit\n"+lim.map(function(l){return "• "+l.pos+" – "+l.color}).join("\n"):"");
+  var txtPt=estLines(txt,(W[0]+W[1]+W[2]+W[3]+W[4])*1.15)*12+10,slotW=Math.floor((W[0]+W[1]+W[2]+W[3]+W[4])*7/2)-14,slotH=185,photoPt=Math.ceil(ph.length/2)*(slotH+8)*0.75,need=txtPt+photoPt,have=28+stepH;
+  var extraRows=0;if(need>have){var extra=need-have;while(extra>0){var hh=Math.min(400,extra);var rr=lastR+1+extraRows;ws.getRow(rr).height=hh;put(rr,6,rr,9,"",{});extra-=hh;extraRows++}}
+  var endR=lastR+extraRows;put(7,1,endR,5,txt,{});ws.getCell(7,1).font={name:"Arial",size:9};ws.getCell(7,1).alignment={wrapText:true,vertical:"top",horizontal:"left"};
+  var colPx=[0,1,2,3,4].map(function(i){return Math.round(W[i]*7+5)}),rowPx=[];for(var r=7;r<=endR;r++)rowPx.push(Math.round((ws.getRow(r).height||15)*96/72));
+  function at(x,y){var c=0,acc=0;while(c<colPx.length-1&&acc+colPx[c]<x){acc+=colPx[c];c++}var cf=c+(x-acc)/colPx[c],ri=0,ra=0;while(ri<rowPx.length-1&&ra+rowPx[ri]<y){ra+=rowPx[ri];ri++}return {col:cf,row:6+ri+(y-ra)/rowPx[ri]}}
+  var y0=Math.round(txtPt*96/72)+6;
+  for(var i=0;i<ph.length;i++){try{var im=await photoJpeg(ph[i].url,ph[i].cap,slotW),sc=Math.min(slotW/im.w,slotH/im.h),id=wb.addImage({buffer:im.buf,extension:"jpeg"}),x=6+(i%2)*(slotW+8),y=y0+Math.floor(i/2)*(slotH+8),p=at(x,y);ws.addImage(id,{tl:p,ext:{width:im.w*sc,height:im.h*sc}})}catch(e){}}
+  var fr=endR+1;put(fr,1,fr,9,"APABILA MENEMUKAN TIDAK KESESUAIAN PADA PART / PROSES, INFORMASIKAN KE PIMPINAN · IF ANY NON-CONFORMITY IS FOUND, INFORM THE SUPERVISOR · 若发现零件/工艺不符，请通知主管",{b:true,col:"FFCC0000",h:"center",v:"middle",sz:10});ws.getRow(fr).height=24;
+  put(fr+1,1,fr+1,2,"No. Dokumen : "+m.docNo,{v:"middle"});put(fr+1,3,fr+1,3,"Revisi : "+m.docRev,{v:"middle"});put(fr+1,4,fr+1,6,m.docDate,{v:"middle"});put(fr+1,7,fr+1,9,"Tanggal Berlaku : "+m.effective,{v:"middle"});ws.getRow(fr+1).height=20;
+  var buf=await wb.xlsx.writeBuffer(),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download="WI_"+(CUR.project+"_"+CUR.part+"_"+CUR.method).replace(/[^\w-]+/g,"_")+".xlsx";document.body.appendChild(a);a.click();a.remove();$("msg2").textContent="Excel created ✓"}
+ catch(e){$("msg2").textContent="Export failed: "+String(e.message||e).slice(0,140)}b.disabled=false}
+$("b_xlsx").onclick=exportXlsx;
+loadProjects();
+</script>
+</body>
+</html>
